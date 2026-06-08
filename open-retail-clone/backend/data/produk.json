@@ -1,0 +1,18 @@
+[
+  {
+    "produk_id": "p1",
+    "nama_produk": "Produk A",
+    "kode_produk": "A001",
+    "harga_jual": 10000,
+    "stok": 10,
+    "golongan_id": "g1"
+  },
+  {
+    "produk_id": "p2",
+    "nama_produk": "Produk B",
+    "kode_produk": "B001",
+    "harga_jual": 20000,
+    "stok": 5,
+    "golongan_id": "g1"
+  }
+]

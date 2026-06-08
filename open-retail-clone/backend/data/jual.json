@@ -1,0 +1,17 @@
+[
+  {
+    "pengguna_id": null,
+    "customer_id": null,
+    "nota": "INV-001",
+    "total_nota": 130000,
+    "item_jual": [
+      {
+        "produk_id": "11111111-1111-1111-1111-111111111111",
+        "jumlah": 2,
+        "harga_jual": 65000
+      }
+    ],
+    "jual_id": "EQdRvthQOG_Wfrg7jPPa4",
+    "tanggal": "2026-06-08T19:02:15.799Z"
+  }
+]
