@@ -8,6 +8,10 @@ export default function App(){
   const [loading, setLoading] = useState(false)
   const [nota, setNota] = useState('')
   const [cart, setCart] = useState([])
+  const [q, setQ] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize] = useState(5)
+  const [notify, setNotify] = useState(null)
 
   function addToCart(prod, qty){
     if(!prod || qty<=0) return;
@@ -29,7 +33,7 @@ export default function App(){
 
   async function loadProduk(){
     setLoading(true)
-    const res = await fetch(`${API}/produk/get_all`)
+    const res = await fetch(`${API}/produk/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`)
     const json = await res.json()
     setProduk(json.Results || [])
     setLoading(false)
@@ -38,6 +42,9 @@ export default function App(){
   async function saveProduk(e){
     e && e.preventDefault();
     const form = editing || {};
+    // validation
+    if(!form.nama_produk || !form.kode_produk){ setNotify({ type:'error', text:'Nama dan kode wajib diisi' }); return }
+    if(Number(form.harga_jual) < 0 || Number(form.stok) < 0){ setNotify({ type:'error', text:'Harga dan stok tidak boleh negatif' }); return }
     const payload = { produk_id: form.produk_id, nama_produk: form.nama_produk, kode_produk: form.kode_produk, harga_jual: Number(form.harga_jual)||0, stok: Number(form.stok)||0 };
     if(editing && editing.produk_id){
       await fetch(`${API}/produk/update`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
@@ -46,6 +53,7 @@ export default function App(){
     }
     setEditing(null)
     loadProduk()
+    setNotify({ type:'success', text: 'Produk tersimpan' })
   }
 
   function startCreate(){ setEditing({ nama_produk:'', kode_produk:'', harga_jual:0, stok:0 }) }
@@ -56,7 +64,12 @@ export default function App(){
     if(!confirm('Hapus produk?')) return;
     await fetch(`${API}/produk/delete`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ produk_id: id }) })
     loadProduk()
+    setNotify({ type:'success', text: 'Produk dihapus' })
   }
+
+  function doSearch(v){ setQ(v); setPage(1); }
+  function nextPage(){ setPage(p=>p+1) }
+  function prevPage(){ setPage(p=>Math.max(1,p-1)) }
 
   async function createSale(){
     if(cart.length===0){ alert('Cart kosong'); return }
@@ -76,6 +89,10 @@ export default function App(){
         <input placeholder="Nomor Nota" value={nota} onChange={e=>setNota(e.target.value)} style={{marginLeft:10}} />
         <button onClick={createSale} style={{marginLeft:6}}>Buat Nota</button>
       </div>
+      {notify && <div style={{padding:8,background: notify.type==='error'?'#fdd':'#dfd',marginBottom:8}}>{notify.text}</div>}
+      <div style={{marginBottom:8}}>
+        <input placeholder="Cari produk..." value={q} onChange={e=>doSearch(e.target.value)} />
+      </div>
       {loading ? <div>Loading...</div> : (
         <div style={{display:'flex',gap:20}}>
           <div style={{flex:1}}>
@@ -89,6 +106,11 @@ export default function App(){
                 ))}
               </tbody>
             </table>
+            <div style={{marginTop:8}}>
+              <button onClick={prevPage}>Prev</button>
+              <span style={{margin:'0 8px'}}>Page {page}</span>
+              <button onClick={nextPage}>Next</button>
+            </div>
           </div>
           <div style={{width:360}}>
             {editing ? (

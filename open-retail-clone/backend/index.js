@@ -79,6 +79,40 @@ app.get('/api/produk/get_all', (req, res) => {
   })();
 });
 
+// search + pagination: /api/produk/search?q=&page=1&pageSize=10
+app.get('/api/produk/search', (req, res) => {
+  (async ()=>{
+    const q = (req.query.q||'').toLowerCase();
+    const page = Math.max(1, parseInt(req.query.page||'1')); 
+    const pageSize = Math.max(1, parseInt(req.query.pageSize||'10'));
+
+    // try DB
+    try{
+      const offset = (page-1)*pageSize;
+      let queryText = 'SELECT produk_id::text, nama_produk, kode_produk, harga_jual, stok FROM m_produk';
+      const params = [];
+      if(q){
+        queryText += ' WHERE lower(nama_produk) LIKE $1 OR lower(kode_produk) LIKE $1';
+        params.push('%'+q+'%');
+      }
+      queryText += ' ORDER BY nama_produk LIMIT $' + (params.length+1) + ' OFFSET $' + (params.length+2);
+      params.push(pageSize, offset);
+      const { rows } = await pool.query(queryText, params);
+      const results = rows.map(r=>({ produk_id: r.produk_id.trim(), nama_produk: r.nama_produk, kode_produk: r.kode_produk, harga_jual: Number(r.harga_jual)||0, stok: Number(r.stok)||0 }));
+      return res.json({ Status: { Code: 200, Description: 'OK' }, Results: results });
+    }catch(e){
+      // fallback to in-memory filter + paginate
+      const filtered = produk.filter(p=>{
+        if(!q) return true;
+        return (p.nama_produk||'').toLowerCase().includes(q) || (p.kode_produk||'').toLowerCase().includes(q);
+      });
+      const start = (page-1)*pageSize;
+      const results = filtered.slice(start, start+pageSize);
+      return res.json({ Status: { Code: 200, Description: 'OK' }, Results: results });
+    }
+  })();
+});
+
 app.get('/api/produk/get_by_id', (req, res) => {
   (async ()=>{
     const id = req.query.id;
@@ -175,8 +209,8 @@ app.post('/api/jual_produk/save', (req, res) => {
         await client.query(q, [obj.jual_id, obj.pengguna_id || null, obj.customer_id || null, obj.nota || null, obj.tanggal, obj.total_nota || 0]);
         if (obj.item_jual && Array.isArray(obj.item_jual)) {
           for (const item of obj.item_jual) {
+            // Insert item_jual; stock is adjusted by DB trigger `f_kurangi_stok_produk`
             await client.query('INSERT INTO t_item_jual_produk(item_jual_id, jual_id, produk_id, jumlah, harga_jual) VALUES($1,$2,$3,$4,$5)', [nanoid(), obj.jual_id, item.produk_id, item.jumlah || 0, item.harga_jual || 0]);
-            await client.query('UPDATE m_produk SET stok = stok - $1 WHERE trim(produk_id)=trim($2)', [item.jumlah || 0, item.produk_id]);
           }
         }
         await client.query('COMMIT');
