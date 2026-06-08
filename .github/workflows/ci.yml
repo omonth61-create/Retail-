@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - name: Wait for Postgres
+        run: |
+          for i in {1..20}; do
+            pg_isready -h localhost -p 5432 -U postgres && break || sleep 2
+          done
+      - name: Create openretail user and DB
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -c "CREATE USER openretail WITH PASSWORD 'openretail_pass';" || true
+          psql -h localhost -U postgres -c "CREATE DATABASE openretaildb;" || true
+          psql -h localhost -U postgres -c "GRANT ALL PRIVILEGES ON DATABASE openretaildb TO openretail;" || true
+      - name: Import schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d openretaildb -f open-retail-master/database/DbOpenRetail.sql || true
+      - name: Seed products
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d openretaildb -c "CREATE EXTENSION IF NOT EXISTS citext;" || true
+          psql -h localhost -U postgres -d openretaildb -f open-retail-clone/backend/sql/seed_m_produk.sql || true
+      - name: Install backend deps
+        working-directory: open-retail-clone/backend
+        run: npm install
+      - name: Start backend
+        working-directory: open-retail-clone/backend
+        run: |
+          nohup node index.js > backend.log 2>&1 &
+          sleep 3
+      - name: Run transaction tests
+        working-directory: open-retail-clone/backend
+        run: npm run test:transactions
+*** End Patch

@@ -89,17 +89,23 @@ app.get('/api/produk/search', (req, res) => {
     // try DB
     try{
       const offset = (page-1)*pageSize;
-      let queryText = 'SELECT produk_id::text, nama_produk, kode_produk, harga_jual, stok FROM m_produk';
+      let where = '';
       const params = [];
       if(q){
-        queryText += ' WHERE lower(nama_produk) LIKE $1 OR lower(kode_produk) LIKE $1';
+        where = ' WHERE lower(nama_produk) LIKE $1 OR lower(kode_produk) LIKE $1';
         params.push('%'+q+'%');
       }
+      // total count
+      const countQuery = 'SELECT count(*)::int as total FROM m_produk' + where;
+      const countRes = await pool.query(countQuery, params);
+      const total = countRes.rows[0] ? Number(countRes.rows[0].total) : 0;
+
+      let queryText = 'SELECT produk_id::text, nama_produk, kode_produk, harga_jual, stok FROM m_produk' + where;
       queryText += ' ORDER BY nama_produk LIMIT $' + (params.length+1) + ' OFFSET $' + (params.length+2);
       params.push(pageSize, offset);
       const { rows } = await pool.query(queryText, params);
       const results = rows.map(r=>({ produk_id: r.produk_id.trim(), nama_produk: r.nama_produk, kode_produk: r.kode_produk, harga_jual: Number(r.harga_jual)||0, stok: Number(r.stok)||0 }));
-      return res.json({ Status: { Code: 200, Description: 'OK' }, Results: results });
+      return res.json({ Status: { Code: 200, Description: 'OK' }, Results: results, Meta: { total, page, pageSize } });
     }catch(e){
       // fallback to in-memory filter + paginate
       const filtered = produk.filter(p=>{
@@ -108,7 +114,7 @@ app.get('/api/produk/search', (req, res) => {
       });
       const start = (page-1)*pageSize;
       const results = filtered.slice(start, start+pageSize);
-      return res.json({ Status: { Code: 200, Description: 'OK' }, Results: results });
+      return res.json({ Status: { Code: 200, Description: 'OK' }, Results: results, Meta: { total: filtered.length, page, pageSize } });
     }
   })();
 });

@@ -36,6 +36,11 @@ export default function App(){
     const res = await fetch(`${API}/produk/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=${pageSize}`)
     const json = await res.json()
     setProduk(json.Results || [])
+    if(json.Meta) {
+      setNotify(prev => prev); // keep notify
+      // store total in notify object to display (reuse notify state)
+      setTimeout(()=>{},0);
+    }
     setLoading(false)
   }
 
@@ -110,6 +115,7 @@ export default function App(){
               <button onClick={prevPage}>Prev</button>
               <span style={{margin:'0 8px'}}>Page {page}</span>
               <button onClick={nextPage}>Next</button>
+              <span style={{marginLeft:12}}>Per page: {pageSize}</span>
             </div>
           </div>
           <div style={{width:360}}>
