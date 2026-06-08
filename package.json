@@ -1,0 +1,11 @@
+{
+  "scripts": {
+    "dev": "dotnet run --project open-retail-master/src/OpenRetail.WebAPI/OpenRetail.WebAPI.csproj",
+    "preview": "dotnet run --project open-retail-preview/open-retail-preview.csproj --urls http://localhost:5100",
+    "clone:install": "cd open-retail-clone/backend && npm install",
+    "clone:start": "node open-retail-clone/backend/index.js"
+  },
+  "dependencies": {
+    "unzip": "^0.1.11"
+  }
+}
